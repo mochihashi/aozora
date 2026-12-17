@@ -219,3 +219,5 @@ body.reader-page .page-turn button { padding: 8px 28px; }
   body.reader-page .reader { padding: 18px 14px; }
   .header-work-author { display: none; }
 }
+.site-title { display: inline-flex; align-items: center; gap: 10px; }
+.site-title-icon { width: 36px; height: 36px; border-radius: 8px; }

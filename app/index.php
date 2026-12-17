@@ -294,7 +294,9 @@ function layout(string $title, string $content, string $bodyClass = '', string $
         . '<header class="site-header"><div class="wrap">'
         . ($headerTitle !== null
             ? $headerTitle
-            : '<a class="site-title" href="' . e(url('/')) . '">' . e($site) . '</a>'
+            : '<a class="site-title" href="' . e(url('/')) . '">'
+              . '<img class="site-title-icon" src="' . e(url('/assets/favicon.png')) . '" alt="">'
+              . e($site) . '</a>'
               . '<form class="search" action="' . e(url('/search')) . '" method="get">'
               . '<input type="search" name="q" placeholder="作品名・著者名で検索" value="'
               . e($_GET['q'] ?? '') . '"><button type="submit">検索</button></form>')
@@ -331,7 +333,7 @@ if ($path === '/') {
     $sorted = array_values($authors);
     usort($sorted, static fn($a, $b) => count($b['works']) <=> count($a['works'])
         ?: strcmp($a['reading'], $b['reading']));
-    $html = '<section id="continue-section" hidden><h2>続きを読む</h2>'
+    $html = '<section id="continue-section" hidden><h2>続きから読む</h2>'
         . '<ul class="work-list" id="continue-list"></ul></section>'
         . '<section><h2>著者から探す</h2><p class="author-index">';
     foreach ($sorted as $a) {
