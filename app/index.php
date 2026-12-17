@@ -190,7 +190,7 @@ function author_links(array $work): string
 {
     $links = [];
     foreach ($work['authors'] as $a) {
-        $links[] = '<a href="' . e(url('/author/' . $a['person_id'])) . '">'
+        $links[] = '<a href="' . e(url('/author/' . $a['id'])) . '">'
             . e($a['name']) . '</a>';
     }
     return implode('、', $links);
