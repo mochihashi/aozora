@@ -1,7 +1,7 @@
 // 青空文庫ビューアー: settings, reading position, bookmarks (localStorage)
 (function () {
   'use strict';
-  var SETTINGS_KEY = 'aozora-settings';
+  var SETTINGS_KEY = 'aozora-settings-v2';
   var PROGRESS_KEY = 'aozora-progress';
   var BOOKMARKS_KEY = 'aozora-bookmarks';
 
@@ -16,7 +16,7 @@
   }
 
   var settings = Object.assign(
-    { vertical: false, fontSize: 18, lineHeight: 1.9, ruby: true, bg: 0 },
+    { vertical: true, fontSize: 18, lineHeight: 1.9, ruby: true, bg: 0 },
     load(SETTINGS_KEY, {})
   );
   var BGS = ['#fffdf6', '#f7f2e4', '#20242a'];
@@ -65,6 +65,57 @@
     reader.style.color = settings.bg === 2 ? '#e8e2d4' : '';
     document.body.classList.toggle('ruby-off', !settings.ruby);
     document.getElementById('btn-vertical').classList.toggle('active', settings.vertical);
+    document.getElementById('btn-horizontal').classList.toggle('active', !settings.vertical);
+    document.getElementById('btn-ruby').classList.toggle('active', settings.ruby);
+    document.getElementById('font-size').value = settings.fontSize;
+    document.getElementById('line-height').value = settings.lineHeight;
+    save(SETTINGS_KEY, settings);
+  }
+
+  function scrollRatio() {
+    if (settings.vertical) {
+      var max = body.scrollWidth - body.clientWidth;
+      return max > 0 ? Math.abs(body.scrollLeft) / max : 0;
+    }
+    var maxY = body.scrollHeight - body.clientHeight;
+    return maxY > 0 ? body.scrollTop / maxY : 0;
+  }
+  function restoreRatio(ratio) {
+    if (settings.vertical) {
+      var max = body.scrollWidth - body.clientWidth;
+      body.scrollLeft = -max * ratio; // vertical-rl scrolls negative in most browsers
+      if (Math.abs(body.scrollLeft) < 1 && ratio > 0) body.scrollLeft = max * ratio;
+    } else {
+      body.scrollTop = (body.scrollHeight - body.clientHeight) * ratio;
+    }
+  }
+  function updateProgressLabel() {
+    document.getElementById('progress').textContent =
+      Math.round(scrollRatio() * 100) + '%';
+  }
+  var saveTimer = null;
+  function queueSaveProgress() {
+    updateProgressLabel();
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(function () {
+      var progress = load(PROGRESS_KEY, {});
+      progress[workId] = {
+        ratio: scrollRatio(), title: title, author: author, at: Date.now()
+      };
+      save(PROGRESS_KEY, progress);
+    }, 300);
+  }
+
+  function pageTurn(dir) {
+    if (settings.vertical) {
+      // vertical-rl: next page is to the left
+      body.scrollBy({ left: -dir * body.clientWidth * 0.9, behavior: 'smooth' });
+    } else {
+      body.scrollBy({ top: dir * body.clientHeight * 0.9, behavior: 'smooth' });
+    }
+  }
+
+  document.getElementById('btn-vertical').classList.toggle('active', settings.vertical);
     document.getElementById('btn-horizontal').classList.toggle('active', !settings.vertical);
     document.getElementById('btn-ruby').classList.toggle('active', settings.ruby);
     document.getElementById('font-size').value = settings.fontSize;
@@ -159,7 +210,6 @@
       ev.preventDefault(); pageTurn(-1);
     }
   });
-  window.addEventListener('scroll', queueSaveProgress, { passive: true });
   body.addEventListener('scroll', queueSaveProgress, { passive: true });
 
   applySettings();

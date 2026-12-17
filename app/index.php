@@ -286,6 +286,8 @@ function layout(string $title, string $content, string $bodyClass = ''): void
         . '<title>' . ($title === $site ? e($site) : e($title) . ' | ' . e($site)) . '</title>'
         . '<meta property="og:title" content="' . e($title) . '">'
         . '<meta property="og:type" content="website">'
+        . '<link rel="icon" type="image/png" href="' . e(url('/assets/favicon.png')) . '">'
+        . '<link rel="apple-touch-icon" href="' . e(url('/assets/apple-touch-icon.png')) . '">'
         . '<link rel="stylesheet" href="' . e(url('/assets/style.css?v='
             . (string)@filemtime(__DIR__ . '/assets/style.css'))) . '">'
         . '</head><body class="' . e($bodyClass) . '">'
@@ -323,21 +325,22 @@ if ($path === '/') {
     $recent = array_values($works);
     usort($recent, static fn($a, $b) => strcmp($b['published'], $a['published']));
     $recent = array_slice($recent, 0, 20);
+    $sorted = array_values($authors);
+    usort($sorted, static fn($a, $b) => count($b['works']) <=> count($a['works'])
+        ?: strcmp($a['reading'], $b['reading']));
     $html = '<section id="continue-section" hidden><h2>続きを読む</h2>'
         . '<ul class="work-list" id="continue-list"></ul></section>'
-        . '<section><h2>最近公開された作品</h2><ul class="work-list">';
-    foreach ($recent as $w) {
-        $html .= work_list_item($w);
-    }
-    $html .= '</ul></section>'
         . '<section><h2>著者から探す</h2><p class="author-index">';
-    $sorted = array_values($authors);
-    usort($sorted, static fn($a, $b) => strcmp($a['reading'], $b['reading']));
     foreach ($sorted as $a) {
         $html .= '<a href="' . e(url('/author/' . $a['id'])) . '">' . e($a['name'])
             . '<span class="count">' . count($a['works']) . '</span></a>';
     }
-    $html .= '</p></section>';
+    $html .= '</p></section>'
+        . '<section><h2>最近公開された作品</h2><ul class="work-list">';
+    foreach ($recent as $w) {
+        $html .= work_list_item($w);
+    }
+    $html .= '</ul></section>';
     layout('青空文庫ビューアー', $html);
     exit;
 }
