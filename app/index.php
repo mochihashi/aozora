@@ -215,6 +215,7 @@ function fetch_text(array $work): ?string
 
     // Extract .main_text, sanitize, absolutize image URLs.
     $base = preg_replace('#/[^/]*$#', '/', $work['xhtml_url']);
+    $out = null;
     if (class_exists('DOMDocument')) {
         $doc = new DOMDocument();
         libxml_use_internal_errors(true);
@@ -222,11 +223,8 @@ function fetch_text(array $work): ?string
         libxml_clear_errors();
         $xpath = new DOMXPath($doc);
         $nodes = $xpath->query('//*[contains(concat(" ", normalize-space(@class), " "), " main_text ")]');
-        if ($nodes === false || $nodes->length === 0) {
-            $GLOBALS['text_last_error'] .= '; main_text not found (DOM)';
-            return null;
-        }
-        $main = $nodes->item(0);
+        $main = ($nodes !== false && $nodes->length > 0) ? $nodes->item(0) : null;
+        if ($main !== null) {
         foreach (iterator_to_array($xpath->query('.//script|.//style', $main)) as $bad) {
             $bad->parentNode->removeChild($bad);
         }
@@ -256,7 +254,9 @@ function fetch_text(array $work): ?string
             }
             $out .= '</div>';
         }
-    } else {
+        }
+    }
+    if ($out === null || $out === '') {
         // Fallback without ext-dom: main_text runs until bibliographical info.
         if (preg_match('#<div class="main_text">(.*?)</div>\s*(<div class="bibliographical_information">.*?</div>)\s*</body>#s', $html, $mm)) {
             $out = $mm[1] . $mm[2];
