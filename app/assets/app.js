@@ -1,0 +1,172 @@
+// 青空文庫ビューアー: settings, reading position, bookmarks (localStorage)
+(function () {
+  'use strict';
+  var SETTINGS_KEY = 'aozora-settings';
+  var PROGRESS_KEY = 'aozora-progress';
+  var BOOKMARKS_KEY = 'aozora-bookmarks';
+
+  function load(key, fallback) {
+    try {
+      var v = localStorage.getItem(key);
+      return v ? JSON.parse(v) : fallback;
+    } catch (e) { return fallback; }
+  }
+  function save(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
+  }
+
+  var settings = Object.assign(
+    { vertical: false, fontSize: 18, lineHeight: 1.9, ruby: true, bg: 0 },
+    load(SETTINGS_KEY, {})
+  );
+  var BGS = ['#fffdf6', '#f7f2e4', '#20242a'];
+
+  // ---- home: continue reading ----
+  var continueSection = document.getElementById('continue-section');
+  if (continueSection) {
+    var progress = load(PROGRESS_KEY, {});
+    var items = Object.keys(progress)
+      .map(function (id) { return Object.assign({ id: id }, progress[id]); })
+      .filter(function (p) { return p.ratio > 0.01 && p.ratio < 0.99; })
+      .sort(function (a, b) { return (b.at || 0) - (a.at || 0); })
+      .slice(0, 10);
+    if (items.length) {
+      var list = document.getElementById('continue-list');
+      items.forEach(function (p) {
+        var li = document.createElement('li');
+        li.className = 'work-item';
+        var a = document.createElement('a');
+        a.href = 'work/' + p.id;
+        a.innerHTML = '<span class="work-title"></span>' +
+          '<span class="work-author"></span>' +
+          '<span class="work-kana">' + Math.round(p.ratio * 100) + '%</span>';
+        a.querySelector('.work-title').textContent = p.title || '';
+        a.querySelector('.work-author').textContent = p.author || '';
+        li.appendChild(a);
+        list.appendChild(li);
+      });
+      continueSection.hidden = false;
+    }
+  }
+
+  // ---- reader ----
+  var reader = document.getElementById('reader');
+  if (!reader) return;
+  var body = document.getElementById('reader-body');
+  var workId = reader.dataset.workId;
+  var title = reader.dataset.title;
+  var author = reader.dataset.author;
+
+  function applySettings() {
+    reader.classList.toggle('vertical', settings.vertical);
+    reader.style.setProperty('--reader-font-size', settings.fontSize + 'px');
+    reader.style.setProperty('--reader-line-height', settings.lineHeight);
+    reader.style.setProperty('--reader-bg', BGS[settings.bg]);
+    reader.style.color = settings.bg === 2 ? '#e8e2d4' : '';
+    document.body.classList.toggle('ruby-off', !settings.ruby);
+    document.getElementById('btn-vertical').classList.toggle('active', settings.vertical);
+    document.getElementById('btn-horizontal').classList.toggle('active', !settings.vertical);
+    document.getElementById('btn-ruby').classList.toggle('active', settings.ruby);
+    document.getElementById('font-size').value = settings.fontSize;
+    document.getElementById('line-height').value = settings.lineHeight;
+    save(SETTINGS_KEY, settings);
+  }
+
+  function scrollRatio() {
+    if (settings.vertical) {
+      var max = body.scrollWidth - body.clientWidth;
+      return max > 0 ? Math.abs(body.scrollLeft) / max : 0;
+    }
+    var doc = document.documentElement;
+    var maxY = doc.scrollHeight - window.innerHeight;
+    return maxY > 0 ? window.scrollY / maxY : 0;
+  }
+  function restoreRatio(ratio) {
+    if (settings.vertical) {
+      var max = body.scrollWidth - body.clientWidth;
+      body.scrollLeft = -max * ratio; // vertical-rl scrolls negative in most browsers
+      if (Math.abs(body.scrollLeft) < 1 && ratio > 0) body.scrollLeft = max * ratio;
+    } else {
+      var doc = document.documentElement;
+      window.scrollTo(0, (doc.scrollHeight - window.innerHeight) * ratio);
+    }
+  }
+  function updateProgressLabel() {
+    document.getElementById('progress').textContent =
+      Math.round(scrollRatio() * 100) + '%';
+  }
+  var saveTimer = null;
+  function queueSaveProgress() {
+    updateProgressLabel();
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(function () {
+      var progress = load(PROGRESS_KEY, {});
+      progress[workId] = {
+        ratio: scrollRatio(), title: title, author: author, at: Date.now()
+      };
+      save(PROGRESS_KEY, progress);
+    }, 300);
+  }
+
+  function pageTurn(dir) {
+    if (settings.vertical) {
+      // vertical-rl: next page is to the left
+      body.scrollBy({ left: -dir * body.clientWidth * 0.9, behavior: 'smooth' });
+    } else {
+      window.scrollBy({ top: dir * window.innerHeight * 0.9, behavior: 'smooth' });
+    }
+  }
+
+  document.getElementById('btn-vertical').addEventListener('click', function () {
+    var r = scrollRatio(); settings.vertical = true; applySettings(); restoreRatio(r);
+  });
+  document.getElementById('btn-horizontal').addEventListener('click', function () {
+    var r = scrollRatio(); settings.vertical = false; applySettings(); restoreRatio(r);
+  });
+  document.getElementById('font-size').addEventListener('input', function (ev) {
+    settings.fontSize = Number(ev.target.value); applySettings();
+  });
+  document.getElementById('line-height').addEventListener('input', function (ev) {
+    settings.lineHeight = Number(ev.target.value); applySettings();
+  });
+  document.getElementById('btn-ruby').addEventListener('click', function () {
+    settings.ruby = !settings.ruby; applySettings();
+  });
+  document.getElementById('btn-bg').addEventListener('click', function () {
+    settings.bg = (settings.bg + 1) % BGS.length; applySettings();
+  });
+  document.getElementById('btn-bookmark').addEventListener('click', function () {
+    var bookmarks = load(BOOKMARKS_KEY, {});
+    bookmarks[workId] = {
+      ratio: scrollRatio(), title: title, author: author, at: Date.now()
+    };
+    save(BOOKMARKS_KEY, bookmarks);
+    this.textContent = 'しおり済み';
+    var btn = this;
+    setTimeout(function () { btn.textContent = 'しおり'; }, 1500);
+  });
+  document.getElementById('page-next').addEventListener('click', function () { pageTurn(1); });
+  document.getElementById('page-prev').addEventListener('click', function () { pageTurn(-1); });
+  document.addEventListener('keydown', function (ev) {
+    if (ev.target.tagName === 'INPUT') return;
+    if (ev.key === 'ArrowDown' || ev.key === ' ' || ev.key === 'PageDown') {
+      ev.preventDefault(); pageTurn(1);
+    } else if (ev.key === 'ArrowUp' || ev.key === 'PageUp') {
+      ev.preventDefault(); pageTurn(-1);
+    } else if (settings.vertical && ev.key === 'ArrowLeft') {
+      ev.preventDefault(); pageTurn(1);
+    } else if (settings.vertical && ev.key === 'ArrowRight') {
+      ev.preventDefault(); pageTurn(-1);
+    }
+  });
+  window.addEventListener('scroll', queueSaveProgress, { passive: true });
+  body.addEventListener('scroll', queueSaveProgress, { passive: true });
+
+  applySettings();
+  var saved = load(PROGRESS_KEY, {})[workId];
+  if (saved && saved.ratio > 0) {
+    // restore after layout settles
+    requestAnimationFrame(function () { restoreRatio(saved.ratio); updateProgressLabel(); });
+  }
+  updateProgressLabel();
+})();

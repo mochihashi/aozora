@@ -1,0 +1,130 @@
+:root {
+  --bg: #f7f2e4;
+  --surface: #fffdf6;
+  --text: #2b2620;
+  --muted: #7a7264;
+  --border: #ddd3bd;
+  --accent: #8a5a2b;
+  --serif: "Hiragino Mincho ProN", "Hiragino Mincho Pro", "Yu Mincho",
+    "YuMincho", "Noto Serif JP", serif;
+  --sans: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans JP",
+    sans-serif;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--serif);
+  line-height: 1.8;
+}
+.wrap { max-width: 860px; margin: 0 auto; padding: 0 20px; }
+a { color: var(--accent); }
+
+.site-header {
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  padding: 14px 0;
+}
+.site-header .wrap {
+  display: flex; align-items: center; gap: 20px; flex-wrap: wrap;
+}
+.site-title {
+  font-size: 1.3rem; font-weight: 700; color: var(--text);
+  text-decoration: none; letter-spacing: 0.08em;
+}
+.search { display: flex; gap: 6px; margin-left: auto; font-family: var(--sans); }
+.search input {
+  font-size: 0.95rem; padding: 6px 10px; min-width: 220px;
+  border: 1px solid var(--border); border-radius: 6px; background: #fff;
+}
+.search button {
+  font-size: 0.95rem; padding: 6px 14px; cursor: pointer;
+  border: 1px solid var(--accent); border-radius: 6px;
+  background: var(--accent); color: #fff;
+}
+main.wrap { padding-top: 28px; padding-bottom: 60px; }
+h2 { font-size: 1.15rem; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+.page-title { font-size: 1.5rem; }
+
+.work-list { list-style: none; margin: 0; padding: 0; }
+.work-item a {
+  display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap;
+  padding: 9px 4px; border-bottom: 1px dotted var(--border);
+  color: var(--text); text-decoration: none;
+}
+.work-item a:hover { background: var(--surface); }
+.work-title { font-weight: 700; }
+.work-subtitle, .work-kana { color: var(--muted); font-size: 0.85rem; }
+.work-author { color: var(--muted); font-size: 0.92rem; margin-left: auto; }
+
+.author-index { line-height: 2.2; }
+.author-index a {
+  display: inline-block; margin: 0 14px 4px 0; color: var(--text);
+  text-decoration: none; white-space: nowrap;
+}
+.author-index a:hover { color: var(--accent); text-decoration: underline; }
+.author-index .count { color: var(--muted); font-size: 0.8rem; margin-left: 3px; }
+
+.note { color: var(--muted); font-size: 0.9rem; }
+.site-footer {
+  border-top: 1px solid var(--border); padding: 18px 0 30px;
+  color: var(--muted); font-size: 0.88rem; font-family: var(--sans);
+}
+
+/* Reader */
+.reader-controls {
+  display: flex; gap: 10px; flex-wrap: wrap; align-items: center;
+  font-family: var(--sans); font-size: 0.88rem;
+  padding: 10px 12px; margin-bottom: 24px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+}
+.reader-controls button {
+  font-size: 0.88rem; padding: 4px 12px; cursor: pointer;
+  border: 1px solid var(--border); border-radius: 6px; background: #fff;
+}
+.reader-controls button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+.reader-controls input[type="range"] { vertical-align: middle; width: 90px; }
+
+.reader {
+  background: var(--reader-bg, #fffdf6);
+  border: 1px solid var(--border); border-radius: 8px;
+  padding: 40px 44px;
+}
+.reader-title { font-size: 1.7rem; margin: 0 0 6px; }
+.reader-author { color: var(--muted); margin: 0 0 36px; }
+.reader-body {
+  font-size: var(--reader-font-size, 18px);
+  line-height: var(--reader-line-height, 1.9);
+  overflow-wrap: break-word;
+}
+.reader-body img { max-width: 100%; height: auto; }
+.reader.vertical .reader-body {
+  writing-mode: vertical-rl;
+  height: 72vh;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 8px;
+}
+body.ruby-off rt { display: none; }
+.reader-source { margin-top: 48px; color: var(--muted); font-size: 0.88rem; font-family: var(--sans); }
+
+.page-turn {
+  position: sticky; bottom: 12px;
+  display: flex; justify-content: space-between; align-items: center;
+  margin-top: 20px; font-family: var(--sans);
+}
+.page-turn button {
+  font-size: 1rem; padding: 12px 28px; cursor: pointer;
+  border: 1px solid var(--border); border-radius: 8px;
+  background: var(--surface); box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+}
+.page-turn button:hover { border-color: var(--accent); }
+#progress { color: var(--muted); font-size: 0.88rem; }
+
+@media (max-width: 640px) {
+  .reader { padding: 26px 20px; }
+  .search { margin-left: 0; width: 100%; }
+  .search input { flex: 1; min-width: 0; }
+  .page-turn button { padding: 12px 20px; }
+}

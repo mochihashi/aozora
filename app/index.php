@@ -1,0 +1,437 @@
+<?php
+declare(strict_types=1);
+
+// 青空文庫ビューアー (PHP版)
+// Catalog: official Aozora Bunko CSV (zip), cached under data/.
+// Texts: XHTML from aozora.gr.jp, fetched on demand and cached under data/texts/.
+// Reading position / settings / bookmarks live in the visitor's localStorage.
+
+const CATALOG_URL = 'https://www.aozora.gr.jp/index_pages/list_person_all_extended_utf8.zip';
+const CATALOG_MAX_AGE = 7 * 24 * 3600; // refresh weekly
+
+$dataDir = __DIR__ . '/data';
+$catalogFile = $dataDir . '/catalog.php';
+
+$basePath = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/');
+$path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+if ($basePath !== '' && str_starts_with($path, $basePath)) {
+    $path = substr($path, strlen($basePath)) ?: '/';
+}
+$path = '/' . trim($path, '/');
+if ($path !== '/') {
+    $path = rtrim($path, '/');
+}
+
+function e(?string $s): string
+{
+    return htmlspecialchars($s ?? '', ENT_QUOTES, 'UTF-8');
+}
+
+function url(string $p): string
+{
+    global $basePath;
+    return $basePath . '/' . ltrim($p, '/');
+}
+
+
+// ---------------------------------------------------------------- http/zip
+function http_get(string $url): ?string
+{
+    if (function_exists('curl_init')) {
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT => 30,
+            CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_USERAGENT => 'aozora-viewer (personal site)',
+        ]);
+        $data = curl_exec($ch);
+        $code = curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+        curl_close($ch);
+        return ($data !== false && $code === 200) ? $data : null;
+    }
+    $ctx = stream_context_create(['http' => [
+        'timeout' => 30,
+        'header' => "User-Agent: aozora-viewer (personal site)\r\n",
+    ]]);
+    $data = @file_get_contents($url, false, $ctx);
+    return $data === false ? null : $data;
+}
+
+/** Extract the first file from a zip archive held in memory. */
+function zip_first_file(string $zipData): ?string
+{
+    if (class_exists('ZipArchive')) {
+        $tmp = tempnam(sys_get_temp_dir(), 'aozora');
+        file_put_contents($tmp, $zipData);
+        $zip = new ZipArchive();
+        if ($zip->open($tmp) === true) {
+            $data = $zip->getFromIndex(0);
+            $zip->close();
+            @unlink($tmp);
+            return $data === false ? null : $data;
+        }
+        @unlink($tmp);
+    }
+    // Minimal fallback: parse the first local file header (stored/deflate).
+    if (substr($zipData, 0, 4) !== "PK\x03\x04") {
+        return null;
+    }
+    $head = unpack('Vsig/vver/vflag/vmethod/vtime/vdate/Vcrc/Vcsize/Vusize/vnamelen/vextralen',
+        substr($zipData, 0, 30));
+    $offset = 30 + $head['namelen'] + $head['extralen'];
+    $compressed = substr($zipData, $offset, $head['csize']);
+    if ($head['method'] === 0) {
+        return $compressed;
+    }
+    if ($head['method'] === 8) {
+        $data = @gzinflate($compressed);
+        return $data === false ? null : $data;
+    }
+    return null;
+}
+
+// ---------------------------------------------------------------- catalog
+function fetch_catalog(string $catalogFile): ?array
+{
+    $zipData = http_get(CATALOG_URL);
+    if ($zipData === null) {
+        return null;
+    }
+    $csv = zip_first_file($zipData);
+    if ($csv === null) {
+        return null;
+    }
+    $csv = preg_replace('/^\xEF\xBB\xBF/', '', $csv);
+
+    $works = [];
+    $authors = [];
+    $lines = preg_split('/\r\n|\n|\r/', $csv);
+    $header = str_getcsv(array_shift($lines), ',', '"', '');
+    $col = array_flip($header);
+    foreach ($lines as $line) {
+        if (trim($line) === '') {
+            continue;
+        }
+        $r = str_getcsv($line, ',', '"', '');
+        $get = static fn(string $k): string => trim($r[$col[$k]] ?? '');
+        $workId = $get('作品ID');
+        $personId = $get('人物ID');
+        if ($workId === '') {
+            continue;
+        }
+        if (!isset($works[$workId])) {
+            $works[$workId] = [
+                'id' => $workId,
+                'title' => $get('作品名'),
+                'title_reading' => $get('作品名読み'),
+                'subtitle' => $get('副題'),
+                'kana_type' => $get('文字遣い種別'),
+                'copyright' => $get('作品著作権フラグ') === 'あり',
+                'published' => $get('公開日'),
+                'card_url' => $get('図書カードURL'),
+                'xhtml_url' => $get('XHTML/HTMLファイルURL'),
+                'authors' => [],
+            ];
+        }
+        $name = trim($get('姓') . $get('名'));
+        $role = $get('役割フラグ');
+        if ($name !== '' && !in_array($name, array_column($works[$workId]['authors'], 'name'), true)) {
+            $works[$workId]['authors'][] = ['id' => $personId, 'name' => $name, 'role' => $role];
+        }
+        if ($personId !== '' && !isset($authors[$personId])) {
+            $authors[$personId] = [
+                'id' => $personId,
+                'name' => $name,
+                'reading' => trim($get('姓読みソート用') . $get('名読みソート用')),
+                'works' => [],
+            ];
+        }
+        if ($personId !== '' && !in_array($workId, $authors[$personId]['works'], true)) {
+            $authors[$personId]['works'][] = $workId;
+        }
+    }
+    $catalog = ['fetched_at' => time(), 'works' => $works, 'authors' => $authors];
+    @mkdir(dirname($catalogFile), 0775, true);
+    file_put_contents(
+        $catalogFile,
+        "<?php\nreturn " . var_export($catalog, true) . ";\n",
+        LOCK_EX
+    );
+    return $catalog;
+}
+
+function catalog(): array
+{
+    global $catalogFile;
+    $fresh = is_file($catalogFile) && (time() - filemtime($catalogFile) < CATALOG_MAX_AGE);
+    if ($fresh) {
+        return require $catalogFile;
+    }
+    $fetched = fetch_catalog($catalogFile);
+    if ($fetched !== null) {
+        return $fetched;
+    }
+    if (is_file($catalogFile)) {
+        return require $catalogFile; // stale is better than nothing
+    }
+    http_response_code(503);
+    exit('カタログを取得できませんでした。しばらくしてから再読み込みしてください。');
+}
+
+function author_names(array $work): string
+{
+    return implode('、', array_column($work['authors'], 'name'));
+}
+
+// ---------------------------------------------------------------- text
+function fetch_text(array $work): ?string
+{
+    global $dataDir;
+    $cache = $dataDir . '/texts/' . $work['id'] . '.html';
+    if (is_file($cache)) {
+        return file_get_contents($cache);
+    }
+    if (($work['xhtml_url'] ?? '') === '') {
+        return null;
+    }
+    $raw = http_get($work['xhtml_url']);
+    if ($raw === null) {
+        return null;
+    }
+    $html = function_exists('mb_convert_encoding')
+        ? mb_convert_encoding($raw, 'UTF-8', 'SJIS-win')
+        : iconv('SJIS-win', 'UTF-8//IGNORE', $raw);
+
+    // Extract .main_text, sanitize, absolutize image URLs.
+    $base = preg_replace('#/[^/]*$#', '/', $work['xhtml_url']);
+    if (class_exists('DOMDocument')) {
+        $doc = new DOMDocument();
+        libxml_use_internal_errors(true);
+        $doc->loadHTML('<?xml encoding="UTF-8">' . $html);
+        libxml_clear_errors();
+        $xpath = new DOMXPath($doc);
+        $nodes = $xpath->query('//*[contains(concat(" ", normalize-space(@class), " "), " main_text ")]');
+        if ($nodes === false || $nodes->length === 0) {
+            return null;
+        }
+        $main = $nodes->item(0);
+        foreach (iterator_to_array($xpath->query('.//script|.//style', $main)) as $bad) {
+            $bad->parentNode->removeChild($bad);
+        }
+        foreach ($xpath->query('.//img', $main) as $img) {
+            $src = $img->getAttribute('src');
+            if ($src !== '' && !preg_match('#^https?://#', $src)) {
+                $img->setAttribute('src', $base . $src);
+            }
+            $img->setAttribute('loading', 'lazy');
+        }
+        foreach ($xpath->query('.//*', $main) as $el) {
+            foreach (iterator_to_array($el->attributes ?? []) as $attr) {
+                if (str_starts_with(strtolower($attr->name), 'on')) {
+                    $el->removeAttribute($attr->name);
+                }
+            }
+        }
+        $out = '';
+        foreach ($main->childNodes as $child) {
+            $out .= $doc->saveHTML($child);
+        }
+        $bib = $xpath->query('//*[contains(concat(" ", normalize-space(@class), " "), " bibliographical_information ")]');
+        if ($bib !== false && $bib->length > 0) {
+            $out .= '<div class="bibliographical_information">';
+            foreach ($bib->item(0)->childNodes as $child) {
+                $out .= $doc->saveHTML($child);
+            }
+            $out .= '</div>';
+        }
+    } else {
+        // Fallback without ext-dom: main_text runs until bibliographical info.
+        if (preg_match('#<div class="main_text">(.*?)</div>\s*(<div class="bibliographical_information">.*?</div>)\s*</body>#s', $html, $mm)) {
+            $out = $mm[1] . $mm[2];
+        } elseif (preg_match('#<div class="main_text">(.*)</body>#s', $html, $mm)) {
+            $out = $mm[1];
+        } else {
+            return null;
+        }
+        $out = preg_replace('#<(script|style)\b.*?</\1>#si', '', $out);
+        $out = preg_replace('/\son\w+="[^"]*"/i', '', $out);
+        $out = preg_replace_callback('/(<img[^>]+src=")(?!https?:\/\/)([^"]+)"/i',
+            static fn($m) => $m[1] . $base . $m[2] . '" loading="lazy"', $out);
+    }
+    @mkdir(dirname($cache), 0775, true);
+    file_put_contents($cache, $out, LOCK_EX);
+    return $out;
+}
+
+// ---------------------------------------------------------------- layout
+function layout(string $title, string $content, string $bodyClass = ''): void
+{
+    $site = '青空文庫ビューアー';
+    header('Content-Type: text/html; charset=UTF-8');
+    echo '<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8">'
+        . '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        . '<title>' . ($title === $site ? e($site) : e($title) . ' | ' . e($site)) . '</title>'
+        . '<meta property="og:title" content="' . e($title) . '">'
+        . '<meta property="og:type" content="website">'
+        . '<link rel="stylesheet" href="' . e(url('/assets/style.css?v='
+            . (string)@filemtime(__DIR__ . '/assets/style.css'))) . '">'
+        . '</head><body class="' . e($bodyClass) . '">'
+        . '<header class="site-header"><div class="wrap">'
+        . '<a class="site-title" href="' . e(url('/')) . '">' . e($site) . '</a>'
+        . '<form class="search" action="' . e(url('/search')) . '" method="get">'
+        . '<input type="search" name="q" placeholder="作品名・著者名で検索" value="'
+        . e($_GET['q'] ?? '') . '"><button type="submit">検索</button></form>'
+        . '</div></header>'
+        . '<main class="wrap">' . $content . '</main>'
+        . '<footer class="site-footer"><div class="wrap">'
+        . '本文・書架データは<a href="https://www.aozora.gr.jp/">青空文庫</a>の公開データ（書架CSVはCC BY 4.0）を利用しています。'
+        . '</div></footer>'
+        . '<script src="' . e(url('/assets/app.js?v='
+            . (string)@filemtime(__DIR__ . '/assets/app.js'))) . '"></script>'
+        . '</body></html>';
+}
+
+function work_list_item(array $work): string
+{
+    return '<li class="work-item"><a href="' . e(url('/work/' . $work['id'])) . '">'
+        . '<span class="work-title">' . e($work['title']) . '</span>'
+        . ($work['subtitle'] !== '' ? '<span class="work-subtitle">' . e($work['subtitle']) . '</span>' : '')
+        . '<span class="work-author">' . e(author_names($work)) . '</span>'
+        . ($work['kana_type'] !== '' ? '<span class="work-kana">' . e($work['kana_type']) . '</span>' : '')
+        . '</a></li>';
+}
+
+// ---------------------------------------------------------------- routes
+$cat = catalog();
+$works = $cat['works'];
+$authors = $cat['authors'];
+
+if ($path === '/') {
+    $recent = array_values($works);
+    usort($recent, static fn($a, $b) => strcmp($b['published'], $a['published']));
+    $recent = array_slice($recent, 0, 20);
+    $html = '<section id="continue-section" hidden><h2>続きを読む</h2>'
+        . '<ul class="work-list" id="continue-list"></ul></section>'
+        . '<section><h2>最近公開された作品</h2><ul class="work-list">';
+    foreach ($recent as $w) {
+        $html .= work_list_item($w);
+    }
+    $html .= '</ul></section>'
+        . '<section><h2>著者から探す</h2><p class="author-index">';
+    $sorted = array_values($authors);
+    usort($sorted, static fn($a, $b) => strcmp($a['reading'], $b['reading']));
+    foreach ($sorted as $a) {
+        $html .= '<a href="' . e(url('/author/' . $a['id'])) . '">' . e($a['name'])
+            . '<span class="count">' . count($a['works']) . '</span></a>';
+    }
+    $html .= '</p></section>';
+    layout('青空文庫ビューアー', $html);
+    exit;
+}
+
+if ($path === '/search') {
+    $q = trim($_GET['q'] ?? '');
+    $hits = [];
+    if ($q !== '') {
+        foreach ($works as $w) {
+            if (stripos($w['title'], $q) !== false
+                || stripos($w['title_reading'], $q) !== false
+                || stripos(author_names($w), $q) !== false) {
+                $hits[] = $w;
+            }
+        }
+        usort($hits, static fn($a, $b) => strcmp($a['title_reading'], $b['title_reading']));
+    }
+    $html = '<h1 class="page-title">「' . e($q) . '」の検索結果（' . count($hits) . '件）</h1>';
+    if ($hits) {
+        $html .= '<ul class="work-list">';
+        foreach (array_slice($hits, 0, 200) as $w) {
+            $html .= work_list_item($w);
+        }
+        $html .= '</ul>';
+        if (count($hits) > 200) {
+            $html .= '<p class="note">先頭200件を表示しています。検索語を絞ってください。</p>';
+        }
+    } else {
+        $html .= '<p>見つかりませんでした。</p>';
+    }
+    layout('検索: ' . $q, $html);
+    exit;
+}
+
+if (preg_match('#^/author/(\d+)$#', $path, $m)) {
+    $author = $authors[$m[1]] ?? null;
+    if (!$author) {
+        http_response_code(404);
+        layout('404', '<h1 class="page-title">著者が見つかりません</h1>');
+        exit;
+    }
+    $list = [];
+    foreach ($author['works'] as $wid) {
+        if (isset($works[$wid])) {
+            $list[] = $works[$wid];
+        }
+    }
+    usort($list, static fn($a, $b) => strcmp($a['title_reading'], $b['title_reading']));
+    $html = '<h1 class="page-title">' . e($author['name']) . '（' . count($list) . '作品）</h1>'
+        . '<ul class="work-list">';
+    foreach ($list as $w) {
+        $html .= work_list_item($w);
+    }
+    $html .= '</ul>';
+    layout($author['name'], $html);
+    exit;
+}
+
+if (preg_match('#^/work/(\d+)$#', $path, $m)) {
+    $work = $works[$m[1]] ?? null;
+    if (!$work) {
+        http_response_code(404);
+        layout('404', '<h1 class="page-title">作品が見つかりません</h1>');
+        exit;
+    }
+    if (!empty($work['copyright'])) {
+        // Copyrighted works are published on Aozora by permission;
+        // do not redistribute the text here.
+        layout($work['title'], '<h1 class="page-title">' . e($work['title']) . '</h1>'
+            . '<p class="reader-author">' . e(author_names($work)) . '</p>'
+            . '<p>この作品は著作権が存続しているため、本文はここでは表示できません。'
+            . '<a href="' . e($work['card_url']) . '">青空文庫の図書カード</a>からお読みください。</p>');
+        exit;
+    }
+    $text = fetch_text($work);
+    if ($text === null) {
+        http_response_code(502);
+        layout($work['title'], '<h1 class="page-title">' . e($work['title']) . '</h1>'
+            . '<p>本文を取得できませんでした。'
+            . '<a href="' . e($work['card_url']) . '">青空文庫の図書カード</a>からお試しください。</p>');
+        exit;
+    }
+    $html = '<div class="reader-controls">'
+        . '<button type="button" id="btn-vertical">縦書き</button>'
+        . '<button type="button" id="btn-horizontal">横書き</button>'
+        . '<label>文字 <input type="range" id="font-size" min="14" max="28" step="1"></label>'
+        . '<label>行間 <input type="range" id="line-height" min="1.4" max="2.4" step="0.1"></label>'
+        . '<button type="button" id="btn-ruby">ルビ</button>'
+        . '<button type="button" id="btn-bg">背景</button>'
+        . '<button type="button" id="btn-bookmark">しおり</button>'
+        . '</div>'
+        . '<article class="reader" id="reader" data-work-id="' . e($work['id']) . '"'
+        . ' data-title="' . e($work['title']) . '" data-author="' . e(author_names($work)) . '">'
+        . '<h1 class="reader-title">' . e($work['title']) . '</h1>'
+        . '<p class="reader-author">' . e(author_names($work)) . '</p>'
+        . '<div class="reader-body" id="reader-body">' . $text . '</div>'
+        . '<p class="reader-source">出典：<a href="' . e($work['card_url']) . '">青空文庫 図書カード</a></p>'
+        . '</article>'
+        . '<div class="page-turn">'
+        . '<button type="button" id="page-prev">← 前へ</button>'
+        . '<span id="progress"></span>'
+        . '<button type="button" id="page-next">次へ →</button>'
+        . '</div>';
+    layout($work['title'] . '（' . author_names($work) . '）', $html, 'reader-page');
+    exit;
+}
+
+http_response_code(404);
+layout('404', '<h1 class="page-title">ページが見つかりません</h1>');
