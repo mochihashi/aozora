@@ -39,6 +39,8 @@
         a.href = 'work/' + p.id;
         a.innerHTML = '<span class="work-title"></span>' +
           '<span class="work-author"></span>' +
+          '<span class="progress-bar"><span class="progress-fill" style="width:' +
+          Math.round(p.ratio * 100) + '%"></span></span>' +
           '<span class="work-kana">' + Math.round(p.ratio * 100) + '%</span>';
         a.querySelector('.work-title').textContent = p.title || '';
         a.querySelector('.work-author').textContent = p.author || '';

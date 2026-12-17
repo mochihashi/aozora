@@ -221,3 +221,40 @@ body.reader-page .page-turn button { padding: 8px 28px; }
 }
 .site-title { display: inline-flex; align-items: center; gap: 10px; }
 .site-title-icon { width: 36px; height: 36px; border-radius: 8px; }
+
+/* Section headings with red accent bar, pill author links, progress bar */
+main h2 {
+  border-bottom: none;
+  border-left: 5px solid #c0392b;
+  padding: 2px 0 2px 12px;
+  margin: 36px 0 14px;
+}
+main section:first-child h2 { margin-top: 6px; }
+.author-index { line-height: 1; }
+.author-index a {
+  display: inline-block;
+  margin: 0 8px 10px 0;
+  padding: 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 0.95rem;
+}
+.author-index a:hover {
+  border-color: #c0392b;
+  color: #c0392b;
+  text-decoration: none;
+}
+.progress-bar {
+  display: inline-block;
+  width: 120px; height: 8px;
+  background: #e7ddc8;
+  border-radius: 999px;
+  overflow: hidden;
+  vertical-align: middle;
+}
+.progress-fill {
+  display: block; height: 100%;
+  background: #c0392b;
+  border-radius: 999px;
+}
