@@ -277,7 +277,7 @@ function fetch_text(array $work): ?string
 }
 
 // ---------------------------------------------------------------- layout
-function layout(string $title, string $content, string $bodyClass = ''): void
+function layout(string $title, string $content, string $bodyClass = '', string $headerExtra = '', ?string $headerTitle = null): void
 {
     $site = '青空文庫ビューアー';
     header('Content-Type: text/html; charset=UTF-8');
@@ -292,10 +292,13 @@ function layout(string $title, string $content, string $bodyClass = ''): void
             . (string)@filemtime(__DIR__ . '/assets/style.css'))) . '">'
         . '</head><body class="' . e($bodyClass) . '">'
         . '<header class="site-header"><div class="wrap">'
-        . '<a class="site-title" href="' . e(url('/')) . '">' . e($site) . '</a>'
-        . '<form class="search" action="' . e(url('/search')) . '" method="get">'
-        . '<input type="search" name="q" placeholder="作品名・著者名で検索" value="'
-        . e($_GET['q'] ?? '') . '"><button type="submit">検索</button></form>'
+        . ($headerTitle !== null
+            ? $headerTitle
+            : '<a class="site-title" href="' . e(url('/')) . '">' . e($site) . '</a>'
+              . '<form class="search" action="' . e(url('/search')) . '" method="get">'
+              . '<input type="search" name="q" placeholder="作品名・著者名で検索" value="'
+              . e($_GET['q'] ?? '') . '"><button type="submit">検索</button></form>')
+        . $headerExtra
         . '</div></header>'
         . '<main class="wrap">' . $content . '</main>'
         . '<footer class="site-footer"><div class="wrap">'
@@ -432,7 +435,7 @@ if (preg_match('#^/work/(\d+)$#', $path, $m)) {
                 : ''));
         exit;
     }
-    $html = '<div class="reader-controls">'
+    $controls = '<div class="reader-controls">'
         . '<button type="button" id="btn-vertical">縦書き</button>'
         . '<button type="button" id="btn-horizontal">横書き</button>'
         . '<label>文字 <input type="range" id="font-size" min="14" max="28" step="1"></label>'
@@ -440,20 +443,22 @@ if (preg_match('#^/work/(\d+)$#', $path, $m)) {
         . '<button type="button" id="btn-ruby">ルビ</button>'
         . '<button type="button" id="btn-bg">背景</button>'
         . '<button type="button" id="btn-bookmark">しおり</button>'
-        . '</div>'
-        . '<article class="reader" id="reader" data-work-id="' . e($work['id']) . '"'
+        . '</div>';
+    $headerTitle = '<a class="site-icon" href="' . e(url('/')) . '" title="青空文庫ビューアー">'
+        . '<img src="' . e(url('/assets/favicon.png')) . '" alt="青空文庫ビューアー"></a>'
+        . '<span class="header-work"><span class="header-work-title">' . e($work['title']) . '</span>'
+        . '<span class="header-work-author">' . e(author_names($work)) . '</span>'
+        . '<a class="header-source" href="' . e($work['card_url']) . '">出典：青空文庫 図書カード</a></span>';
+    $html = '<article class="reader" id="reader" data-work-id="' . e($work['id']) . '"'
         . ' data-title="' . e($work['title']) . '" data-author="' . e(author_names($work)) . '">'
-        . '<h1 class="reader-title">' . e($work['title']) . '</h1>'
-        . '<p class="reader-author">' . e(author_names($work)) . '</p>'
         . '<div class="reader-body" id="reader-body">' . $text . '</div>'
-        . '<p class="reader-source">出典：<a href="' . e($work['card_url']) . '">青空文庫 図書カード</a></p>'
         . '</article>'
         . '<div class="page-turn">'
         . '<button type="button" id="page-prev">← 前へ</button>'
         . '<span id="progress"></span>'
         . '<button type="button" id="page-next">次へ →</button>'
         . '</div>';
-    layout($work['title'] . '（' . author_names($work) . '）', $html, 'reader-page');
+    layout($work['title'] . '（' . author_names($work) . '）', $html, 'reader-page', $controls, $headerTitle);
     exit;
 }
 
