@@ -290,12 +290,32 @@ function fetch_text(array $work): ?string
 function layout(string $title, string $content, string $bodyClass = '', string $headerExtra = '', ?string $headerTitle = null): void
 {
     $site = '青空文庫ビューアー';
+    $description = $title === $site
+        ? '青空文庫の作品を縦書き・横書きで読めるビューアー。続きから読む、しおり、文字サイズ調整に対応。'
+        : $title . 'を青空文庫ビューアーで読む。縦書き・横書き、続きから読む、しおりに対応。';
+    $host = $_SERVER['HTTP_HOST'] ?? '';
+    $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+        || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https') ? 'https' : 'http';
+    $requestPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+    $absolute = preg_match('/^[A-Za-z0-9.-]+(?::\d+)?$/', $host)
+        ? $scheme . '://' . $host : '';
     header('Content-Type: text/html; charset=UTF-8');
     echo '<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8">'
         . '<meta name="viewport" content="width=device-width, initial-scale=1">'
         . '<title>' . ($title === $site ? e($site) : e($title) . ' | ' . e($site)) . '</title>'
+        . '<meta name="description" content="' . e($description) . '">'
         . '<meta property="og:title" content="' . e($title) . '">'
+        . '<meta property="og:description" content="' . e($description) . '">'
         . '<meta property="og:type" content="website">'
+        . '<meta property="og:site_name" content="' . e($site) . '">'
+        . ($absolute !== ''
+            ? '<meta property="og:url" content="' . e($absolute . $requestPath) . '">'
+              . '<meta property="og:image" content="' . e($absolute . url('/assets/og-image.png')) . '">'
+              . '<meta property="og:image:width" content="1200">'
+              . '<meta property="og:image:height" content="630">'
+              . '<meta name="twitter:card" content="summary_large_image">'
+              . '<meta name="twitter:image" content="' . e($absolute . url('/assets/og-image.png')) . '">'
+            : '')
         . '<link rel="icon" type="image/png" href="' . e(url('/assets/favicon.png')) . '">'
         . '<link rel="apple-touch-icon" href="' . e(url('/assets/apple-touch-icon.png')) . '">'
         . '<link rel="stylesheet" href="' . e(url('/assets/style.css?v='
