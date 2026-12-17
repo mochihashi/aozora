@@ -115,59 +115,6 @@
     }
   }
 
-  document.getElementById('btn-vertical').classList.toggle('active', settings.vertical);
-    document.getElementById('btn-horizontal').classList.toggle('active', !settings.vertical);
-    document.getElementById('btn-ruby').classList.toggle('active', settings.ruby);
-    document.getElementById('font-size').value = settings.fontSize;
-    document.getElementById('line-height').value = settings.lineHeight;
-    save(SETTINGS_KEY, settings);
-  }
-
-  function scrollRatio() {
-    if (settings.vertical) {
-      var max = body.scrollWidth - body.clientWidth;
-      return max > 0 ? Math.abs(body.scrollLeft) / max : 0;
-    }
-    var doc = document.documentElement;
-    var maxY = doc.scrollHeight - window.innerHeight;
-    return maxY > 0 ? window.scrollY / maxY : 0;
-  }
-  function restoreRatio(ratio) {
-    if (settings.vertical) {
-      var max = body.scrollWidth - body.clientWidth;
-      body.scrollLeft = -max * ratio; // vertical-rl scrolls negative in most browsers
-      if (Math.abs(body.scrollLeft) < 1 && ratio > 0) body.scrollLeft = max * ratio;
-    } else {
-      var doc = document.documentElement;
-      window.scrollTo(0, (doc.scrollHeight - window.innerHeight) * ratio);
-    }
-  }
-  function updateProgressLabel() {
-    document.getElementById('progress').textContent =
-      Math.round(scrollRatio() * 100) + '%';
-  }
-  var saveTimer = null;
-  function queueSaveProgress() {
-    updateProgressLabel();
-    clearTimeout(saveTimer);
-    saveTimer = setTimeout(function () {
-      var progress = load(PROGRESS_KEY, {});
-      progress[workId] = {
-        ratio: scrollRatio(), title: title, author: author, at: Date.now()
-      };
-      save(PROGRESS_KEY, progress);
-    }, 300);
-  }
-
-  function pageTurn(dir) {
-    if (settings.vertical) {
-      // vertical-rl: next page is to the left
-      body.scrollBy({ left: -dir * body.clientWidth * 0.9, behavior: 'smooth' });
-    } else {
-      window.scrollBy({ top: dir * window.innerHeight * 0.9, behavior: 'smooth' });
-    }
-  }
-
   document.getElementById('btn-vertical').addEventListener('click', function () {
     var r = scrollRatio(); settings.vertical = true; applySettings(); restoreRatio(r);
   });
