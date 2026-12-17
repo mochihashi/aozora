@@ -27,7 +27,7 @@
     var progress = load(PROGRESS_KEY, {});
     var items = Object.keys(progress)
       .map(function (id) { return Object.assign({ id: id }, progress[id]); })
-      .filter(function (p) { return p.ratio > 0.01 && p.ratio < 0.99; })
+      .filter(function (p) { return p.ratio < 0.99; })
       .sort(function (a, b) { return (b.at || 0) - (a.at || 0); })
       .slice(0, 10);
     if (items.length) {
@@ -67,6 +67,10 @@
     document.getElementById('btn-vertical').classList.toggle('active', settings.vertical);
     document.getElementById('btn-horizontal').classList.toggle('active', !settings.vertical);
     document.getElementById('btn-ruby').classList.toggle('active', settings.ruby);
+    document.getElementById('page-prev').textContent =
+      settings.vertical ? '← 次のページ' : '↑ 前のページ';
+    document.getElementById('page-next').textContent =
+      settings.vertical ? '前のページ →' : '次のページ ↓';
     document.getElementById('font-size').value = settings.fontSize;
     document.getElementById('line-height').value = settings.lineHeight;
     save(SETTINGS_KEY, settings);
@@ -93,18 +97,24 @@
     document.getElementById('progress').textContent =
       Math.round(scrollRatio() * 100) + '%';
   }
+  function saveProgress() {
+    var progress = load(PROGRESS_KEY, {});
+    progress[workId] = {
+      ratio: scrollRatio(), title: title, author: author, at: Date.now()
+    };
+    save(PROGRESS_KEY, progress);
+  }
   var saveTimer = null;
   function queueSaveProgress() {
     updateProgressLabel();
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(function () {
-      var progress = load(PROGRESS_KEY, {});
-      progress[workId] = {
-        ratio: scrollRatio(), title: title, author: author, at: Date.now()
-      };
-      save(PROGRESS_KEY, progress);
-    }, 300);
+    saveTimer = setTimeout(saveProgress, 300);
   }
+  setInterval(saveProgress, 5000);
+  window.addEventListener('pagehide', saveProgress);
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') saveProgress();
+  });
 
   function pageTurn(dir) {
     if (settings.vertical) {
@@ -143,8 +153,13 @@
     var btn = this;
     setTimeout(function () { btn.textContent = 'しおり'; }, 1500);
   });
-  document.getElementById('page-next').addEventListener('click', function () { pageTurn(1); });
-  document.getElementById('page-prev').addEventListener('click', function () { pageTurn(-1); });
+  // Left button: next page in vertical mode, previous page in horizontal.
+  document.getElementById('page-prev').addEventListener('click', function () {
+    pageTurn(settings.vertical ? 1 : -1);
+  });
+  document.getElementById('page-next').addEventListener('click', function () {
+    pageTurn(settings.vertical ? -1 : 1);
+  });
   document.addEventListener('keydown', function (ev) {
     if (ev.target.tagName === 'INPUT') return;
     if (ev.key === 'ArrowDown' || ev.key === ' ' || ev.key === 'PageDown') {
@@ -166,4 +181,5 @@
     requestAnimationFrame(function () { restoreRatio(saved.ratio); updateProgressLabel(); });
   }
   updateProgressLabel();
+  setTimeout(saveProgress, 1000);
 })();
