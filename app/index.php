@@ -186,6 +186,16 @@ function catalog(): array
     exit('カタログを取得できませんでした。しばらくしてから再読み込みしてください。');
 }
 
+function author_links(array $work): string
+{
+    $links = [];
+    foreach ($work['authors'] as $a) {
+        $links[] = '<a href="' . e(url('/author/' . $a['person_id'])) . '">'
+            . e($a['name']) . '</a>';
+    }
+    return implode('、', $links);
+}
+
 function author_names(array $work): string
 {
     return implode('、', array_column($work['authors'], 'name'));
@@ -449,7 +459,7 @@ if (preg_match('#^/work/(\d+)$#', $path, $m)) {
     $headerTitle = '<a class="site-icon" href="' . e(url('/')) . '" title="青空文庫ビューアー">'
         . '<img src="' . e(url('/assets/favicon.png')) . '" alt="青空文庫ビューアー"></a>'
         . '<span class="header-work"><span class="header-work-title">' . e($work['title']) . '</span>'
-        . '<span class="header-work-author">' . e(author_names($work)) . '</span>'
+        . '<span class="header-work-author">' . author_links($work) . '</span>'
         . '<a class="header-source" href="' . e($work['card_url']) . '">出典：青空文庫 図書カード</a></span>';
     $html = '<article class="reader" id="reader" data-work-id="' . e($work['id']) . '"'
         . ' data-title="' . e($work['title']) . '" data-author="' . e(author_names($work)) . '">'
