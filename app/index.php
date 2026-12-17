@@ -35,6 +35,7 @@ function url(string $p): string
 
 
 // ---------------------------------------------------------------- http/zip
+$GLOBALS['http_last_error'] = '';
 function http_get(string $url): ?string
 {
     if (function_exists('curl_init')) {
@@ -47,6 +48,7 @@ function http_get(string $url): ?string
         ]);
         $data = curl_exec($ch);
         $code = curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+        $GLOBALS['http_last_error'] = 'curl code=' . $code . ' err=' . curl_error($ch);
         curl_close($ch);
         return ($data !== false && $code === 200) ? $data : null;
     }
@@ -55,7 +57,12 @@ function http_get(string $url): ?string
         'header' => "User-Agent: aozora-viewer (personal site)\r\n",
     ]]);
     $data = @file_get_contents($url, false, $ctx);
-    return $data === false ? null : $data;
+    if ($data === false) {
+        $err = error_get_last();
+        $GLOBALS['http_last_error'] = 'file_get_contents: ' . ($err['message'] ?? 'unknown');
+        return null;
+    }
+    return $data;
 }
 
 /** Extract the first file from a zip archive held in memory. */
@@ -197,8 +204,11 @@ function fetch_text(array $work): ?string
     }
     $raw = http_get($work['xhtml_url']);
     if ($raw === null) {
+        $GLOBALS['text_last_error'] = 'fetch failed: ' . $GLOBALS['http_last_error']
+            . ' url=' . $work['xhtml_url'];
         return null;
     }
+    $GLOBALS['text_last_error'] = 'fetched ' . strlen($raw) . ' bytes';
     $html = function_exists('mb_convert_encoding')
         ? mb_convert_encoding($raw, 'UTF-8', 'SJIS-win')
         : iconv('SJIS-win', 'UTF-8//IGNORE', $raw);
@@ -213,6 +223,7 @@ function fetch_text(array $work): ?string
         $xpath = new DOMXPath($doc);
         $nodes = $xpath->query('//*[contains(concat(" ", normalize-space(@class), " "), " main_text ")]');
         if ($nodes === false || $nodes->length === 0) {
+            $GLOBALS['text_last_error'] .= '; main_text not found (DOM)';
             return null;
         }
         $main = $nodes->item(0);
@@ -252,6 +263,7 @@ function fetch_text(array $work): ?string
         } elseif (preg_match('#<div class="main_text">(.*)</body>#s', $html, $mm)) {
             $out = $mm[1];
         } else {
+            $GLOBALS['text_last_error'] .= '; main_text not found (regex)';
             return null;
         }
         $out = preg_replace('#<(script|style)\b.*?</\1>#si', '', $out);
@@ -405,7 +417,16 @@ if (preg_match('#^/work/(\d+)$#', $path, $m)) {
         http_response_code(502);
         layout($work['title'], '<h1 class="page-title">' . e($work['title']) . '</h1>'
             . '<p>本文を取得できませんでした。'
-            . '<a href="' . e($work['card_url']) . '">青空文庫の図書カード</a>からお試しください。</p>');
+            . '<a href="' . e($work['card_url']) . '">青空文庫の図書カード</a>からお試しください。</p>'
+            . (isset($_GET['debug'])
+                ? '<pre>' . e($GLOBALS['text_last_error'] ?? 'no info')
+                  . "\nphp=" . PHP_VERSION
+                  . ' curl=' . (function_exists('curl_init') ? 'yes' : 'no')
+                  . ' dom=' . (class_exists('DOMDocument') ? 'yes' : 'no')
+                  . ' mbstring=' . (function_exists('mb_convert_encoding') ? 'yes' : 'no')
+                  . ' zip=' . (class_exists('ZipArchive') ? 'yes' : 'no')
+                  . "</pre>"
+                : ''));
         exit;
     }
     $html = '<div class="reader-controls">'
