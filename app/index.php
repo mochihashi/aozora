@@ -206,17 +206,20 @@ function fetch_text(array $work): ?string
 {
     global $dataDir;
     $cache = $dataDir . '/texts/' . $work['id'] . '.html';
-    if (is_file($cache)) {
+    $cacheTtl = 180 * 86400;
+    $cacheFresh = is_file($cache) && (time() - (int)@filemtime($cache)) < $cacheTtl;
+    if ($cacheFresh) {
         return file_get_contents($cache);
     }
     if (($work['xhtml_url'] ?? '') === '') {
-        return null;
+        return is_file($cache) ? file_get_contents($cache) : null;
     }
     $raw = http_get($work['xhtml_url']);
     if ($raw === null) {
         $GLOBALS['text_last_error'] = 'fetch failed: ' . $GLOBALS['http_last_error']
             . ' url=' . $work['xhtml_url'];
-        return null;
+        // Fall back to the stale cache when refetching fails.
+        return is_file($cache) ? file_get_contents($cache) : null;
     }
     $GLOBALS['text_last_error'] = 'fetched ' . strlen($raw) . ' bytes';
     $html = function_exists('mb_convert_encoding')
