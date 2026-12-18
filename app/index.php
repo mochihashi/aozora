@@ -304,6 +304,9 @@ function layout(string $title, string $content, string $bodyClass = '', string $
         ? $scheme . '://' . $host : '';
     header('Content-Type: text/html; charset=UTF-8');
     echo '<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8">'
+        . '<script async src="https://www.googletagmanager.com/gtag/js?id=G-0GSQQXT4XV"></script>'
+        . '<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}'
+        . "gtag('js',new Date());gtag('config','G-0GSQQXT4XV');</script>"
         . '<meta name="viewport" content="width=device-width, initial-scale=1">'
         . '<title>' . ($title === $site ? e($site) : e($title) . ' | ' . e($site)) . '</title>'
         . '<meta name="description" content="' . e($description) . '">'
