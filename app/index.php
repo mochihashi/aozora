@@ -315,7 +315,8 @@ function layout(string $title, string $content, string $bodyClass = '', string $
         . '<meta property="og:type" content="website">'
         . '<meta property="og:site_name" content="' . e($site) . '">'
         . ($absolute !== ''
-            ? '<meta property="og:url" content="' . e($absolute . $requestPath) . '">'
+            ? '<link rel="canonical" href="' . e($absolute . $requestPath) . '">'
+              . '<meta property="og:url" content="' . e($absolute . $requestPath) . '">'
               . '<meta property="og:image" content="' . e($absolute . url('/assets/og-image.png')) . '">'
               . '<meta property="og:image:width" content="1200">'
               . '<meta property="og:image:height" content="630">'
@@ -361,6 +362,31 @@ function work_list_item(array $work): string
 $cat = catalog();
 $works = $cat['works'];
 $authors = $cat['authors'];
+
+if ($path === '/sitemap.xml') {
+    $host = $_SERVER['HTTP_HOST'] ?? 'mochihashi.com';
+    if (!preg_match('/^[A-Za-z0-9.-]+(?::\d+)?$/', $host)) {
+        $host = 'mochihashi.com';
+    }
+    $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+        || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https') ? 'https' : 'http';
+    $origin = $scheme . '://' . $host;
+    header('Content-Type: application/xml; charset=UTF-8');
+    echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
+    echo '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . "\n";
+    echo '<url><loc>' . e($origin . url('/')) . '</loc></url>' . "\n";
+    foreach ($authors as $a) {
+        echo '<url><loc>' . e($origin . url('/author/' . $a['id'])) . '</loc></url>' . "\n";
+    }
+    foreach ($works as $w) {
+        if (!empty($w['copyright'])) {
+            continue; // stub page only; keep it out of the sitemap
+        }
+        echo '<url><loc>' . e($origin . url('/work/' . $w['id'])) . '</loc></url>' . "\n";
+    }
+    echo '</urlset>' . "\n";
+    exit;
+}
 
 if ($path === '/') {
     $recent = array_values($works);
