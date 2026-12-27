@@ -307,7 +307,7 @@ function layout(string $title, string $content, string $bodyClass = '', string $
         . '<script async src="https://www.googletagmanager.com/gtag/js?id=G-0GSQQXT4XV"></script>'
         . '<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}'
         . "gtag('js',new Date());gtag('config','G-0GSQQXT4XV');</script>"
-        . '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        . '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">'
         . '<title>' . ($title === $site ? e($site) : e($title) . ' | ' . e($site)) . '</title>'
         . '<meta name="description" content="' . e($description) . '">'
         . '<meta property="og:title" content="' . e($title) . '">'
