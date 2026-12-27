@@ -519,7 +519,11 @@ if (preg_match('#^/work/(\d+)$#', $path, $m)) {
         . '</article>'
         . '<div class="page-turn">'
         . '<button type="button" id="page-prev">← 前へ</button>'
-        . '<span id="progress"></span>'
+        . '<div class="drag-bar" id="drag-bar" role="slider" tabindex="0"'
+        . ' aria-label="読書位置" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">'
+        . '<div class="drag-track"><div class="drag-fill" id="drag-fill"></div>'
+        . '<div class="drag-thumb" id="drag-thumb"></div></div>'
+        . '<span id="progress"></span></div>'
         . '<button type="button" id="page-next">次へ →</button>'
         . '</div>';
     layout($work['title'] . '（' . author_names($work) . '）', $html, 'reader-page', $controls, $headerTitle);

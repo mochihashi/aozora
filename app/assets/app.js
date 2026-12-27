@@ -95,9 +95,65 @@
       body.scrollTop = (body.scrollHeight - body.clientHeight) * ratio;
     }
   }
+  var dragBar = document.getElementById('drag-bar');
+  var dragFill = document.getElementById('drag-fill');
+  var dragThumb = document.getElementById('drag-thumb');
   function updateProgressLabel() {
+    var ratio = scrollRatio();
     document.getElementById('progress').textContent =
-      Math.round(scrollRatio() * 100) + '%';
+      Math.round(ratio * 100) + '%';
+    if (!dragBar) return;
+    // Vertical writing reads right to left, so the thumb starts at the
+    // right end and travels left as reading progresses.
+    var pos = settings.vertical ? 1 - ratio : ratio;
+    dragThumb.style.left = (pos * 100) + '%';
+    if (settings.vertical) {
+      dragFill.style.left = (pos * 100) + '%';
+      dragFill.style.width = ((1 - pos) * 100) + '%';
+    } else {
+      dragFill.style.left = '0';
+      dragFill.style.width = (pos * 100) + '%';
+    }
+    dragBar.setAttribute('aria-valuenow', Math.round(ratio * 100));
+  }
+  if (dragBar) {
+    var dragging = false;
+    function dragTo(clientX) {
+      var rect = dragBar.querySelector('.drag-track').getBoundingClientRect();
+      var pos = (clientX - rect.left) / rect.width;
+      pos = Math.min(1, Math.max(0, pos));
+      restoreRatio(settings.vertical ? 1 - pos : pos);
+      updateProgressLabel();
+    }
+    dragBar.addEventListener('pointerdown', function (ev) {
+      dragging = true;
+      dragBar.classList.add('dragging');
+      dragBar.setPointerCapture(ev.pointerId);
+      dragTo(ev.clientX);
+      ev.preventDefault();
+    });
+    dragBar.addEventListener('pointermove', function (ev) {
+      if (dragging) dragTo(ev.clientX);
+    });
+    function endDrag() {
+      if (!dragging) return;
+      dragging = false;
+      dragBar.classList.remove('dragging');
+      saveProgress();
+    }
+    dragBar.addEventListener('pointerup', endDrag);
+    dragBar.addEventListener('pointercancel', endDrag);
+    dragBar.addEventListener('keydown', function (ev) {
+      var step = ev.key === 'ArrowRight' ? 0.05
+        : ev.key === 'ArrowLeft' ? -0.05 : 0;
+      if (!step) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      // Arrow direction follows the thumb, which moves left in vertical mode.
+      var ratio = scrollRatio() + (settings.vertical ? -step : step);
+      restoreRatio(Math.min(1, Math.max(0, ratio)));
+      updateProgressLabel();
+    });
   }
   function saveProgress() {
     var progress = load(PROGRESS_KEY, {});

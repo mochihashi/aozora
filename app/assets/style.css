@@ -275,3 +275,47 @@ main section:first-child h2 { margin-top: 6px; }
   .header-work-author { display: inline; }
   .header-work { flex-wrap: wrap; white-space: normal; }
 }
+
+/* Thick drag bar replacing the native scrollbar in the reader.
+   Mobile browsers show only a thin non-draggable overlay scrollbar,
+   so position is moved with this bar instead. */
+body.reader-page .reader-body { scrollbar-width: none; }
+body.reader-page .reader-body::-webkit-scrollbar { display: none; }
+.page-turn { gap: 14px; }
+.drag-bar {
+  flex: 1;
+  display: flex; align-items: center; gap: 10px;
+  min-width: 0;
+  padding: 6px 2px;
+  cursor: pointer;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.drag-bar:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+.drag-track {
+  position: relative;
+  flex: 1;
+  height: 12px;
+  background: #e7ddc8;
+  border-radius: 999px;
+}
+.drag-fill {
+  position: absolute; top: 0; bottom: 0;
+  background: #c0392b;
+  border-radius: 999px;
+}
+.drag-thumb {
+  position: absolute; top: 50%;
+  width: 30px; height: 30px;
+  background: var(--surface);
+  border: 3px solid #c0392b;
+  border-radius: 50%;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.18);
+  transform: translate(-50%, -50%);
+}
+.drag-bar.dragging .drag-thumb { background: #c0392b; }
+#progress { min-width: 3em; text-align: right; }
+@media (max-width: 640px) {
+  .page-turn { gap: 8px; }
+  body.reader-page .page-turn button { padding: 8px 14px; }
+}
