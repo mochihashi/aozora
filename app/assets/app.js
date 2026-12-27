@@ -70,9 +70,9 @@
     document.getElementById('btn-horizontal').classList.toggle('active', !settings.vertical);
     document.getElementById('btn-ruby').classList.toggle('active', settings.ruby);
     document.getElementById('page-prev').textContent =
-      settings.vertical ? '← 次のページ' : '↑ 前のページ';
+      settings.vertical ? '← 次頁' : '↑ 前頁';
     document.getElementById('page-next').textContent =
-      settings.vertical ? '前のページ →' : '次のページ ↓';
+      settings.vertical ? '前頁 →' : '次頁 ↓';
     document.getElementById('font-size').value = settings.fontSize;
     document.getElementById('line-height').value = settings.lineHeight;
     save(SETTINGS_KEY, settings);
