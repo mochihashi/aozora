@@ -529,6 +529,7 @@ if (preg_match('#^/work/(\d+)$#', $path, $m)) {
         . '<button type="button" id="btn-ruby">ルビ</button>'
         . '<button type="button" id="btn-bg">背景</button>'
         . '<button type="button" id="btn-bookmark">しおり</button>'
+        . '<button type="button" id="btn-toc" hidden>目次</button>'
         . '</div>';
     $headerTitle = '<a class="site-icon" href="' . e(url('/')) . '" title="青空文庫ビューアー">'
         . '<img src="' . e(url('/assets/favicon.png')) . '" alt="青空文庫ビューアー"></a>'
@@ -547,7 +548,11 @@ if (preg_match('#^/work/(\d+)$#', $path, $m)) {
         . '<div class="drag-thumb" id="drag-thumb"></div></div>'
         . '<span id="progress"></span></div>'
         . '<button type="button" id="page-next">次へ →</button>'
-        . '</div>';
+        . '</div>'
+        . '<nav class="toc-panel" id="toc-panel" hidden aria-label="目次">'
+        . '<div class="toc-head"><span>目次</span>'
+        . '<button type="button" id="toc-close" aria-label="目次を閉じる">×</button></div>'
+        . '<div class="toc-list" id="toc-list"></div></nav>';
     layout($work['title'] . '（' . author_names($work) . '）', $html, 'reader-page', $controls, $headerTitle);
     exit;
 }

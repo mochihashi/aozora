@@ -232,6 +232,60 @@
   });
   body.addEventListener('scroll', queueSaveProgress, { passive: true });
 
+  // ---- table of contents: jump to chapter headings ----
+  var tocBtn = document.getElementById('btn-toc');
+  var tocPanel = document.getElementById('toc-panel');
+  var tocList = document.getElementById('toc-list');
+  if (tocBtn && tocPanel && tocList) {
+    var headings = Array.prototype.slice.call(
+      body.querySelectorAll('h2, h3, h4'));
+    headings = headings.filter(function (h) {
+      return h.textContent.trim() !== '';
+    });
+    if (headings.length >= 2) {
+      tocBtn.hidden = false;
+      headings.forEach(function (h) {
+        var clone = h.cloneNode(true);
+        Array.prototype.forEach.call(clone.querySelectorAll('rt'),
+          function (rt) { rt.remove(); });
+        var label = clone.textContent.replace(/\s+/g, ' ').trim();
+        if (!label) return;
+        var item = document.createElement('button');
+        item.type = 'button';
+        item.className = 'toc-' + h.tagName.toLowerCase();
+        item.textContent = label;
+        item.title = label;
+        item.addEventListener('click', function () {
+          tocPanel.hidden = true;
+          var bodyRect = body.getBoundingClientRect();
+          var rect = h.getBoundingClientRect();
+          if (settings.vertical) {
+            body.scrollLeft += rect.right - bodyRect.right + 24;
+          } else {
+            body.scrollTop += rect.top - bodyRect.top - 12;
+          }
+          queueSaveProgress();
+        });
+        tocList.appendChild(item);
+      });
+      tocBtn.addEventListener('click', function () {
+        tocPanel.hidden = !tocPanel.hidden;
+      });
+      document.getElementById('toc-close').addEventListener('click', function () {
+        tocPanel.hidden = true;
+      });
+      document.addEventListener('click', function (ev) {
+        if (!tocPanel.hidden && !tocPanel.contains(ev.target) &&
+            ev.target !== tocBtn) {
+          tocPanel.hidden = true;
+        }
+      });
+      document.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Escape') tocPanel.hidden = true;
+      });
+    }
+  }
+
   applySettings();
   var saved = load(PROGRESS_KEY, {})[workId];
   if (saved && saved.ratio > 0) {
