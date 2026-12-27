@@ -253,7 +253,7 @@ function fetch_text(array $work): ?string
     if (class_exists('DOMDocument')) {
         $doc = new DOMDocument();
         libxml_use_internal_errors(true);
-        $doc->loadHTML('<?xml encoding="UTF-8">' . $html);
+        $doc->loadHTML('<?xml encoding="UTF-8">' . preg_replace('/\sxmlns="[^"]*"/', '', $html));
         libxml_clear_errors();
         $xpath = new DOMXPath($doc);
         $nodes = $xpath->query('//*[contains(concat(" ", normalize-space(@class), " "), " main_text ")]');
@@ -292,10 +292,16 @@ function fetch_text(array $work): ?string
     }
     if ($out === null || $out === '') {
         // Fallback without ext-dom: main_text runs until bibliographical info.
-        if (preg_match('#<div class="main_text">(.*?)</div>\s*(<div class="bibliographical_information">.*?</div>)\s*</body>#s', $html, $mm)) {
+        if (preg_match('#<div[^>]*class="[^"]*main_text[^"]*"[^>]*>(.*?)</div>\s*(<div[^>]*class="[^"]*bibliographical_information[^"]*"[^>]*>.*?</div>)\s*</body>#s', $html, $mm)) {
             $out = $mm[1] . $mm[2];
-        } elseif (preg_match('#<div class="main_text">(.*)</body>#s', $html, $mm)) {
+        } elseif (preg_match('#<div[^>]*class="[^"]*main_text[^"]*"[^>]*>(.*)</body>#s', $html, $mm)) {
             $out = $mm[1];
+        } elseif (preg_match('#<body[^>]*>(.*)</body>#si', $html, $mm)) {
+            // Older Aozora files have no .main_text wrapper; take the body
+            // and drop the title/author headings and notation notes.
+            $out = $mm[1];
+            $out = preg_replace('#<h1[^>]*>.*?</h1>#si', '', $out);
+            $out = preg_replace('#<div[^>]*class="[^"]*(title|author|notation_notes)[^"]*"[^>]*>.*?</div>#si', '', $out);
         } else {
             $GLOBALS['text_last_error'] .= '; main_text not found (regex)';
             return null;
