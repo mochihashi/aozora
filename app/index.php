@@ -202,6 +202,27 @@ function author_names(array $work): string
 }
 
 // ---------------------------------------------------------------- text
+// Extracted text may carry stray closing </div> tags (from the regex
+// fallback capturing past .main_text). Left alone they close .reader-body
+// early, pushing the bibliographical block outside the scroll area where
+// it renders as fixed horizontal text. Drop unbalanced closers, and drop
+// the notation notes block for consistency with the DOM extraction path.
+function sanitize_text_html(string $out): string
+{
+    $out = preg_replace('#<div class="notation_notes">.*?</div>#s', '', $out);
+    $depth = 0;
+    $out = preg_replace_callback('#<div\b[^>]*>|</div>#i', static function ($m) use (&$depth) {
+        if (str_starts_with(strtolower($m[0]), '</')) {
+            if ($depth === 0) return '';
+            $depth--;
+        } else {
+            $depth++;
+        }
+        return $m[0];
+    }, $out);
+    return $out . str_repeat('</div>', $depth);
+}
+
 function fetch_text(array $work): ?string
 {
     global $dataDir;
@@ -209,17 +230,17 @@ function fetch_text(array $work): ?string
     $cacheTtl = 180 * 86400;
     $cacheFresh = is_file($cache) && (time() - (int)@filemtime($cache)) < $cacheTtl;
     if ($cacheFresh) {
-        return file_get_contents($cache);
+        return sanitize_text_html((string)file_get_contents($cache));
     }
     if (($work['xhtml_url'] ?? '') === '') {
-        return is_file($cache) ? file_get_contents($cache) : null;
+        return is_file($cache) ? sanitize_text_html((string)file_get_contents($cache)) : null;
     }
     $raw = http_get($work['xhtml_url']);
     if ($raw === null) {
         $GLOBALS['text_last_error'] = 'fetch failed: ' . $GLOBALS['http_last_error']
             . ' url=' . $work['xhtml_url'];
         // Fall back to the stale cache when refetching fails.
-        return is_file($cache) ? file_get_contents($cache) : null;
+        return is_file($cache) ? sanitize_text_html((string)file_get_contents($cache)) : null;
     }
     $GLOBALS['text_last_error'] = 'fetched ' . strlen($raw) . ' bytes';
     $html = function_exists('mb_convert_encoding')
@@ -285,6 +306,7 @@ function fetch_text(array $work): ?string
             static fn($m) => $m[1] . $base . $m[2] . '" loading="lazy"', $out);
     }
     @mkdir(dirname($cache), 0775, true);
+    $out = sanitize_text_html($out);
     file_put_contents($cache, $out, LOCK_EX);
     return $out;
 }
