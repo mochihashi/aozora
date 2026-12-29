@@ -242,28 +242,61 @@
     headings = headings.filter(function (h) {
       return h.textContent.trim() !== '';
     });
+    // Entries: chapter headings when the work has them. Long works without
+    // headings (e.g. 旅愁) get a fallback: every 10% of the text, labelled
+    // with the opening words at that point, so the panel still helps
+    // finding a place instead of disappearing.
+    var entries = [];
     if (headings.length >= 2) {
-      tocBtn.hidden = false;
       headings.forEach(function (h) {
         var clone = h.cloneNode(true);
         Array.prototype.forEach.call(clone.querySelectorAll('rt'),
           function (rt) { rt.remove(); });
         var label = clone.textContent.replace(/\s+/g, ' ').trim();
         if (!label) return;
+        entries.push({
+          label: label,
+          className: 'toc-' + h.tagName.toLowerCase(),
+          go: function () {
+            var bodyRect = body.getBoundingClientRect();
+            var rect = h.getBoundingClientRect();
+            if (settings.vertical) {
+              body.scrollLeft += rect.right - bodyRect.right + 24;
+            } else {
+              body.scrollTop += rect.top - bodyRect.top - 12;
+            }
+          }
+        });
+      });
+    } else if (body.textContent.length > 30000) {
+      var bodyClone = body.cloneNode(true);
+      Array.prototype.forEach.call(bodyClone.querySelectorAll('rt'),
+        function (rt) { rt.remove(); });
+      var fullText = bodyClone.textContent.replace(/\s+/g, '');
+      for (var pct = 0; pct <= 90; pct += 10) {
+        (function (pct) {
+          var at = Math.floor(fullText.length * pct / 100);
+          var snippet = fullText.slice(at, at + 18);
+          entries.push({
+            label: (pct === 0 ? '冒頭' : pct + '%') +
+              (snippet ? '　' + snippet + '…' : ''),
+            className: 'toc-h2',
+            go: function () { restoreRatio(pct / 100); }
+          });
+        })(pct);
+      }
+    }
+    if (entries.length >= 2) {
+      tocBtn.hidden = false;
+      entries.forEach(function (entry) {
         var item = document.createElement('button');
         item.type = 'button';
-        item.className = 'toc-' + h.tagName.toLowerCase();
-        item.textContent = label;
-        item.title = label;
+        item.className = entry.className;
+        item.textContent = entry.label;
+        item.title = entry.label;
         item.addEventListener('click', function () {
           tocPanel.hidden = true;
-          var bodyRect = body.getBoundingClientRect();
-          var rect = h.getBoundingClientRect();
-          if (settings.vertical) {
-            body.scrollLeft += rect.right - bodyRect.right + 24;
-          } else {
-            body.scrollTop += rect.top - bodyRect.top - 12;
-          }
+          entry.go();
           queueSaveProgress();
         });
         tocList.appendChild(item);
